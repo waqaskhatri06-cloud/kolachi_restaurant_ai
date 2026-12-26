@@ -1,0 +1,108 @@
+code,category,item,price_pkr
+K001,Soups & Salads,Hot & Sour Soup White,435
+K002,Soups & Salads,Creamy Mushroom & Chicken Soup,495
+K003,Soups & Salads,Chicken Corn Soup,435
+K004,Soups & Salads,Caesar Salad,1295
+K005,Soups & Salads,Caesar Salad with Grilled Chicken,1495
+K006,Soups & Salads,Greek Salad,1345
+K007,Soups & Salads,Fresh Green Salad,375
+K008,Soups & Salads,Raita,345
+K009,Burgers & Italian,Crispy Chicken Burger,1195
+K010,Burgers & Italian,Austin Double Decker,1395
+K011,Burgers & Italian,Club Chicken Sandwich,1590
+K012,Burgers & Italian,Spicy Alfredo Chicken,1795
+K013,Burgers & Italian,Spicy Alfredo,1595
+K014,Burgers & Italian,Alfredo Original,1595
+K015,Burgers & Italian,Bolognese Pasta,1595
+K016,Steaks,Beef Steak,2665
+K017,Steaks,Chicken Steak,1895
+K018,Oriental & Rice,Manchurian Chicken,1425
+K019,Oriental & Rice,Manchurian Prawn,1525
+K020,Oriental & Rice,Sweet and Sour Chicken,1545
+K021,Oriental & Rice,Sweet and Sour Prawn,1625
+K022,Oriental & Rice,Beef Chilli Dry,1475
+K023,Oriental & Rice,Chicken Chowmein,1375
+K024,Oriental & Rice,Special Chowmein,1475
+K025,Oriental & Rice,Vegetable Chowmein,1275
+K026,Oriental & Rice,Chicken Fried Rice,925
+K027,Oriental & Rice,Prawn Fried Rice,1045
+K028,Oriental & Rice,Garlic Rice,795
+K029,Oriental & Rice,Egg Fried Rice,795
+K030,Oriental & Rice,Steam Rice with Butter,795
+K031,Oriental & Rice,Kabuli Pullao Mutton,1695
+K032,Seafood & Sajji,Red Snapper Fried,4290
+K033,Seafood & Sajji,Lahori Finger Fish,1395
+K034,Seafood & Sajji,White Phamplet,1195
+K035,Seafood & Sajji,Chicken Sajji,2745
+K036,Seafood & Sajji,Mutton Sajji,4295
+K037,Seafood & Sajji,Tandoori Chicken,2945
+K038,Matka Handi,Chicken Paneer Reshmi,2695
+K039,Matka Handi,Makhni,2495
+K040,Matka Handi,Prawn Handi,2695
+K041,Matka Handi,Hunzai Handi,2495
+K042,Matka Handi,Palak Paneer,1795
+K043,Matka Handi,Dall Makni,1595
+K044,Matka Handi,Vegetable Handi,1595
+K045,Katakat,Mixed Katakat,2095
+K046,Katakat,Brain Masala,1995
+K047,Katakat,Sulemani Katakat,2095
+K048,Katakat,Sulemani Brain Masala,1895
+K049,Karahi,Karahi Boneless Half,2695
+K050,Karahi,Karahi Boneless Full,3495
+K051,BBQ,BBQ Mix Platter,13995
+K052,BBQ,Malai Chicken Boti,1345
+K053,BBQ,Chicken Bihari Boneless,1345
+K054,BBQ,Beef Bihari,1395
+K055,BBQ,Joja Shashlik,1345
+K056,BBQ,Afghani Boti,1395
+K057,BBQ,Kolachi Chenghazi Boti,1495
+K058,BBQ,Chicken Afghani Boti,1195
+K059,BBQ,Hunzai Kabab,1395
+K060,BBQ,Kolachi Special Kabab,1595
+K061,BBQ,Farangi Kabab,1295
+K062,BBQ,Kolachi Reshmi Kabab Chicken,1245
+K063,BBQ,BBQ Mutton Ribs,4890
+K064,BBQ,Grill Snapper,4490
+K065,BBQ,Grill White Phamplet,1195
+K066,BBQ,BBQ Chargha,2490
+K067,BBQ,Masto Chanp,2495
+K068,BBQ,Mutton Chanp Namkeen,2495
+K069,BBQ,Mutton Masala Chanp,2495
+K070,BBQ,Red Tikka Chest/Leg,595
+K071,BBQ,Malai Tikka Chest,695
+K072,Tandoor,Cheese Naan,895
+K073,Tandoor,Garlic Naan,195
+K074,Tandoor,Rogni Naan,195
+K075,Tandoor,Puri Paratha,195
+K076,Tandoor,Plain Naan,95
+K077,Tandoor,Chapati,90
+K078,Tandoor,Whole Wheat Naan,145
+K079,Tandoor,Afghani Naan,395
+K080,Drinks,Soft Drink,185
+K081,Drinks,Red Bull,595
+K082,Drinks,Mineral Water Large,165
+K083,Drinks,Mineral Water Small,99
+K084,Drinks,Hakeemi Chai,325
+K085,Drinks,Kashmiri Tea,495
+K086,Drinks,White Colada,565
+K087,Drinks,Blue Colada,565
+K088,Karahi,Peshawari Chicken Karahi Half,1995
+K089,Karahi,Peshawari Chicken Karahi Full,2895
+K090,Karahi,Peshawari Mutton Karahi Half,2690
+K091,Karahi,Peshawari Mutton Karahi Full,4240
+K092,Karahi,Qalandari Chicken Karahi Half,2195
+K093,Karahi,Qalandari Chicken Karahi Full,3145
+K094,Karahi,Qalandari Mutton Karahi Half,2890
+K095,Karahi,Qalandari Mutton Karahi Full,4240
+K096,Karahi,Jalfrezi Chicken Karahi Half,2190
+K097,Karahi,Jalfrezi Chicken Karahi Full,3145
+K098,Karahi,Jalfrezi Mutton Karahi Half,2890
+K099,Karahi,Jalfrezi Mutton Karahi Full,4240
+K100,Karahi,Sulemani Chicken Karahi Half,2040
+K101,Karahi,Sulemani Chicken Karahi Full,2990
+K102,Karahi,Sulemani Mutton Karahi Half,2790
+K103,Karahi,Sulemani Mutton Karahi Full,4240
+K104,Karahi,Masto Chicken Karahi Half,1940
+K105,Karahi,Masto Chicken Karahi Full,2790
+K106,Karahi,Masto Mutton Karahi Half,2590
+K107,Karahi,Masto Mutton Karahi Full,3990

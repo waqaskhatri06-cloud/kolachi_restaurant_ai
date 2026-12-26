@@ -1,0 +1,81 @@
+{
+  "project": "Kolachi-inspired student demo; not affiliated with restaurant",
+  "currency": "PKR",
+  "prices": "Third-party menu reference; demo prices, not verified live",
+  "tax": "Demo totals use listed prices only; no tax added. Not a real bill.",
+  "hours": {
+    "daily_open": "17:00",
+    "last_order": "22:30",
+    "close": "00:00",
+    "note": "Demo hours; midnight closing on following day"
+  },
+  "reservation": {
+    "duration_minutes": 90,
+    "advance_days": 30,
+    "max_party": 10,
+    "tables": [
+      {
+        "table_no": 1,
+        "seats": 2
+      },
+      {
+        "table_no": 2,
+        "seats": 2
+      },
+      {
+        "table_no": 3,
+        "seats": 2
+      },
+      {
+        "table_no": 4,
+        "seats": 4
+      },
+      {
+        "table_no": 5,
+        "seats": 4
+      },
+      {
+        "table_no": 6,
+        "seats": 4
+      },
+      {
+        "table_no": 7,
+        "seats": 4
+      },
+      {
+        "table_no": 8,
+        "seats": 6
+      },
+      {
+        "table_no": 9,
+        "seats": 6
+      },
+      {
+        "table_no": 10,
+        "seats": 10
+      }
+    ],
+    "last_start": "22:30",
+    "note": "Demo table inventory; smallest available fitting table, no overlap"
+  },
+  "orders": {
+    "mode": "demo delivery",
+    "delivery_areas": {
+      "DHA": 150,
+      "Clifton": 100,
+      "Saddar": 200,
+      "PECHS": 250
+    },
+    "minimum_before_fee": 800,
+    "max_quantity_per_item": 20,
+    "note": "Demo fees and areas; confirm name, email, address, items and total before saving"
+  },
+  "complaints": {
+    "valid_order_id_required": true,
+    "note": "Record complaint only; no refund promises"
+  },
+  "sources": [
+    "https://menumoment.com/2079/kolachi-restaurant-menu-do-darya-in-karachi/"
+  ],
+  "unknown": "Say you do not know; suggest contacting the restaurant."
+}
