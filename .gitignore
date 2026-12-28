@@ -3,3 +3,14 @@
 .venv/
 __pycache__/
 .streamlit/secrets.toml
+# Private customer records
+orders.csv
+reservations.csv
+complaints.csv
+
+# Local test environment
+test_env311/
+
+# Temporary test scripts
+groq_speed_test.py
+provider_speed_test.py

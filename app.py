@@ -1,13 +1,33 @@
 import base64
 import csv
 import json
+import os
+import time
 from pathlib import Path
 import streamlit as st
 
 from agent import agent
 from knowledge_base import BASE_DIR, load_menu
+from tools import update_order_status, verify_staff_password
 
 APP_DIR = Path(__file__).resolve().parent
+
+# Load private local .env settings when python-dotenv is installed.
+# On hosted Streamlit, add KOLACHI_STAFF_PASSWORD to app Secrets instead.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(APP_DIR / ".env")
+except ImportError:
+    pass
+
+# Make Streamlit Secrets available to the backend verifier without displaying them.
+try:
+    configured_staff_secret = st.secrets.get("KOLACHI_STAFF_PASSWORD", "")
+    if configured_staff_secret:
+        os.environ["KOLACHI_STAFF_PASSWORD"] = str(configured_staff_secret)
+except Exception:
+    pass
+
 ORDERS_FILE = APP_DIR / "orders.csv"
 LOGO_FILE = APP_DIR / "kolachi_logo.png"
 
@@ -32,42 +52,47 @@ st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
 :root { --gold:#d9a93c; --gold2:#f4d27a; --ink:#080807; --panel:#141310; --muted:#b9b2a4; }
-.stApp { background: radial-gradient(ellipse at 72% 4%, #33230e 0%, #100e0a 34%, #070707 76%); color:#f8f3e9; }
+.stApp { background:radial-gradient(ellipse at 72% 0%,#3a2810 0%,#15110a 30%,#080807 72%); color:#f8f3e9; }
 header[data-testid="stHeader"] { background:rgba(0,0,0,0); }
-.block-container { max-width: 1450px; padding-top: 1rem; padding-bottom: 3rem; }
+.block-container { max-width:1540px; padding-top:1.15rem; padding-bottom:3rem; }
 h1,h2,h3 { font-family:'Cormorant Garamond',serif !important; color:#fff4d7 !important; }
-p, label, div, span { font-family:Inter,sans-serif; }
-.kolachi-nav { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:10px 18px; border:1px solid rgba(217,169,60,.32); border-radius:18px; background:rgba(9,9,8,.88); box-shadow:0 12px 40px #0008; margin-bottom:22px; }
-.kolachi-brand { display:flex; align-items:center; gap:12px; color:#f0c66a; font-family:'Cormorant Garamond',serif; font-size:28px; font-weight:700; letter-spacing:1px; }
+p,label,div,span { font-family:Inter,sans-serif; }
+.kolachi-nav { display:flex; align-items:center; justify-content:space-between; padding:14px 22px; border:1px solid rgba(217,169,60,.42); border-radius:20px; background:linear-gradient(110deg,rgba(24,20,13,.98),rgba(8,8,7,.96)); box-shadow:0 16px 45px #0009; margin-bottom:14px; }
+.kolachi-brand { display:flex; align-items:center; gap:14px; color:#f0c66a; font-family:'Cormorant Garamond',serif; font-size:32px; font-weight:700; letter-spacing:2px; }
 .kolachi-brand small { display:block; color:#c8b78e; font:9px Inter,sans-serif; letter-spacing:4px; margin-top:-5px; }
-.nav-links { color:#e9dfc9; font-size:12px; letter-spacing:1px; display:flex; gap:24px; flex-wrap:wrap; }
-.nav-links span:first-child { color:#f1c55c; }
-.hero { border:1px solid rgba(217,169,60,.35); border-radius:22px; overflow:hidden; min-height:360px; background:linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.66) 43%,rgba(0,0,0,.08) 100%),url('https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=1800&q=88') center/cover; padding:52px 46px; box-shadow:0 18px 60px #0009; }
-.hero-kicker { color:#e8bd57; text-transform:uppercase; letter-spacing:4px; font-size:11px; font-weight:700; }
-.hero h1 { font-size:clamp(42px,5vw,68px); line-height:.95; margin:12px 0; max-width:540px; }
-.hero p { color:#ded6c7; max-width:440px; font-size:14px; line-height:1.8; }
+.nav-tagline { color:#b9a77f; font-size:10px; letter-spacing:2px; text-transform:uppercase; text-align:right; }
+.hero { border:1px solid rgba(217,169,60,.42); border-radius:24px; overflow:hidden; min-height:390px; background:linear-gradient(90deg,rgba(0,0,0,.94) 0%,rgba(0,0,0,.72) 44%,rgba(0,0,0,.12) 100%),url('https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=1800&q=88') center/cover; padding:58px 48px; box-shadow:0 22px 65px #000b; display:flex; flex-direction:column; justify-content:center; }
+.hero-kicker,.section-kicker { color:#e8bd57; text-transform:uppercase; letter-spacing:3.5px; font-size:10px; font-weight:800; }
+.hero h1 { font-size:clamp(44px,5.2vw,74px); line-height:.92; margin:14px 0; max-width:580px; }
+.hero p { color:#e1d7c5; max-width:450px; font-size:14px; line-height:1.9; }
 .gold-pill { display:inline-block; background:linear-gradient(135deg,#f4d27a,#bd8524); color:#171006; padding:12px 22px; border-radius:30px; font-size:12px; font-weight:800; margin-top:12px; }
-.section-kicker { color:#d7ac4e; font-size:10px; letter-spacing:3px; text-transform:uppercase; font-weight:800; }
-.dish-card { background:linear-gradient(160deg,#201b12,#100f0d); border:1px solid rgba(217,169,60,.26); border-radius:15px; overflow:hidden; height:100%; }
-.dish-card img { width:100%; height:132px; object-fit:cover; display:block; }
-.dish-card .dish-info { padding:12px; }
-.dish-card h4 { color:#fff1d0; font:600 17px 'Cormorant Garamond',serif; margin:0 0 5px; }
-.dish-card p { color:#c5b99e; font-size:11px; margin:0; }
-.panel { background:linear-gradient(160deg,#1b1914,#0e0e0d); border:1px solid rgba(217,169,60,.35); border-radius:18px; padding:18px; box-shadow:0 14px 40px #0007; }
-.panel-title { color:#f0c76d; font:700 23px 'Cormorant Garamond',serif; margin-bottom:4px; }
+.dish-card { background:linear-gradient(160deg,#241e13,#100f0d); border:1px solid rgba(217,169,60,.30); border-radius:17px; overflow:hidden; height:100%; box-shadow:0 10px 30px #0005; }
+.dish-card img { width:100%; height:155px; object-fit:cover; display:block; }
+.dish-card .dish-info { padding:14px; }
+.dish-card h4 { color:#fff1d0; font:600 19px 'Cormorant Garamond',serif; margin:0 0 5px; }
+.dish-card p { color:#d3bd8b; font-size:12px; margin:0; }
+.panel { background:linear-gradient(160deg,#1c1913,#0c0c0b); border:1px solid rgba(217,169,60,.36); border-radius:20px; padding:19px; box-shadow:0 14px 40px #0008; }
+.panel-title { color:#f0c76d; font:700 27px 'Cormorant Garamond',serif; margin-bottom:4px; }
 .panel-sub { color:#aaa18e; font-size:11px; margin-bottom:14px; }
-div[data-testid="stChatMessage"] { background:#201d16; border:1px solid #514020; border-radius:14px; }
-.stTextInput input, .stTextArea textarea, .stSelectbox div[data-baseweb="select"] { background:#11100d !important; color:#f7edda !important; border-color:#6e5727 !important; }
-.stButton button { background:linear-gradient(135deg,#f0cc72,#b98324) !important; color:#171006 !important; border:0 !important; border-radius:30px !important; font-weight:800 !important; }
+.menu-card { background:linear-gradient(160deg,#211c13,#11100d); border:1px solid rgba(217,169,60,.28); border-radius:18px; padding:12px; height:100%; box-shadow:0 10px 26px #0005; }
+.menu-card-title { color:#fff0cf; font:600 21px 'Cormorant Garamond',serif; margin:8px 0 2px; }
+.menu-card-meta { color:#aa9c7e; font-size:10px; letter-spacing:.5px; }
+.menu-card-price { color:#f0c76d; font-size:18px; font-weight:800; margin:7px 0; }
+div[data-testid="stChatMessage"] { background:#201d16; border:1px solid #514020; border-radius:14px; padding:10px 12px; }
+div[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) { background:#211b10; }
+.stTextInput input,.stTextArea textarea,.stSelectbox div[data-baseweb="select"] { background:#11100d !important; color:#f7edda !important; border-color:#6e5727 !important; border-radius:10px !important; }
+.stButton button,.stFormSubmitButton button { background:linear-gradient(135deg,#f0cc72,#b98324) !important; color:#171006 !important; border:0 !important; border-radius:30px !important; font-weight:800 !important; min-height:42px; box-shadow:0 5px 16px #0005; transition:transform .15s ease,filter .15s ease; }
+.stButton button:hover,.stFormSubmitButton button:hover { filter:brightness(1.12); transform:translateY(-1px); }
 .stTabs [data-baseweb="tab-list"] { gap:8px; background:#0e0d0b; border:1px solid #4d3b1a; border-radius:12px; padding:6px; }
 .stTabs [data-baseweb="tab"] { color:#d8c9a8; }
 .stTabs [aria-selected="true"] { background:#4b3715 !important; color:#ffe2a0 !important; border-radius:9px; }
 div[data-testid="stMetric"] { background:#1b1811; border:1px solid #58451f; padding:12px; border-radius:12px; }
+div[data-testid="stVerticalBlockBorderWrapper"] { border-color:rgba(217,169,60,.25) !important; }
 hr { border-color:#473719 !important; }
 .small-note { color:#968d7c; font-size:10px; }
 .status-step { border-left:2px solid #806126; padding:4px 0 12px 14px; margin-left:6px; color:#b9b09d; font-size:12px; }
 .status-step.done { border-left-color:#e2b64f; color:#f6d98f; }
-@media(max-width:900px){ .nav-links{display:none;} .hero{padding:30px 22px;} }
+@media(max-width:900px){ .hero{padding:32px 23px;min-height:330px;} .kolachi-brand{font-size:25px;} .nav-tagline{display:none;} }
 </style>
 """, unsafe_allow_html=True)
 
@@ -97,16 +122,6 @@ def find_order(order_id):
                 row["status"] = "Order Confirmed"
             return row
     return None
-
-def set_order_status(order_id, status):
-    rows = read_orders()
-    wanted = order_id.strip().upper()
-    for row in rows:
-        if row.get("order_id", "").strip().upper() == wanted:
-            row["status"] = status
-            write_orders(rows)
-            return True
-    return False
 
 def format_rupees(value):
     try:
@@ -158,6 +173,7 @@ else:
 st.markdown(f"""
 <div class="kolachi-nav">
   <div class="kolachi-brand">{logo_html}<div>KOLACHI<small>RESTAURANT &amp; GRILL</small></div></div>
+  <div class="nav-tagline">Authentic flavours<br><span style="color:#f0c76d">A Karachi dining experience</span></div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -172,7 +188,7 @@ for col, (label, page) in zip(nav_cols, nav_items):
             st.rerun()
 
 # ---------- Main layout ----------
-main_col, chat_col = st.columns([1.9, 1], gap="large")
+main_col, chat_col = st.columns([1.85, 1], gap="large")
 
 if "menu_cart" not in st.session_state:
     st.session_state.menu_cart = {}
@@ -210,7 +226,7 @@ with main_col:
             with col:
                 st.markdown(f'<div style="text-align:center;padding:12px 4px;color:#e7bd5c;font-size:20px">{icon}<div style="font-size:11px;color:#f6e9cb;font-weight:700">{title}</div><div style="font-size:9px;color:#9e9584">{sub}</div></div>', unsafe_allow_html=True)
 
-        st.markdown('<div class="section-kicker">A taste to remember</div><h2 style="margin:0 0 12px">Our Popular Dishes</h2>', unsafe_allow_html=True)
+        st.markdown('<div class="section-kicker">Curated for you</div><h2 style="margin:0 0 12px">Signature favourites</h2>', unsafe_allow_html=True)
         # Use each featured dish's own local photo, matching the menu item code.
         featured_photo_files = {
             "K001": "hot_sour_white.png",
@@ -394,44 +410,47 @@ with main_col:
                 return PHOTO["drink"]
             return PHOTO["rice"]
         
-        filtered = filtered[:10]
+        filtered = filtered[:12]
         if filtered:
-            st.caption(f"Showing {len(filtered)} menu item(s). Each dish includes a representative food photo.")
+            st.caption(f"Showing {len(filtered)} menu item(s). Choose a dish and add it to your cart.")
+            menu_grid = st.columns(2, gap="medium")
             for item_index, item in enumerate(filtered):
                 item_name = str(item.get("item", "Menu Item"))
                 item_category = str(item.get("category", "Kolachi Special"))
                 item_code = str(item.get("code", ""))
                 item_price = item.get("price_pkr", item.get("price", ""))
-                image_col, details_col = st.columns([1, 3.4], gap="medium")
-                with image_col:
-                    st.image(menu_photo(item), use_container_width=True)
-                with details_col:
-                    st.markdown(f"**{item_name}**")
-                    st.caption(f"{item_category}  •  {item_code}")
-                    st.markdown(f"<span style='color:#e9bd57;font-weight:800;font-size:17px'>{format_rupees(item_price)}</span>", unsafe_allow_html=True)
-                    qty = st.number_input("Quantity", min_value=1, max_value=10, value=1, step=1, key=f"qty_{item_code}")
-                    # Direct button handling is more reliable here than a callback:
-                    # the selected quantity is read and saved during this rerun.
-                    if st.button(
-                        "Add to Cart",
-                        key=f"add_{item_code}",
-                        use_container_width=True,
-                    ):
-                        cart = dict(st.session_state.get("menu_cart", {}))
-                        clean_code = str(item_code).strip().upper()
-                        selected_qty = int(st.session_state.get(f"qty_{item_code}", qty) or 1)
-                        if not clean_code:
-                            st.error("This menu item has no item code, so it cannot be added.")
-                        else:
-                            cart[clean_code] = int(cart.get(clean_code, 0)) + selected_qty
-                            st.session_state.menu_cart = cart
-                            st.session_state.cart_chat_active = False
-                            st.session_state.last_added_item = clean_code
-                            st.success(f"Added {item_name} × {selected_qty} to cart.")
-                            st.rerun()
-                    if st.session_state.get("last_added_item") == str(item_code).strip().upper():
-                        st.caption("✓ This item was added to your cart.")
-                st.divider()
+                with menu_grid[item_index % 2]:
+                    with st.container(border=True):
+                        st.image(menu_photo(item), use_container_width=True)
+                        st.markdown(
+                            f'<div class="menu-card-title">{item_name}</div>'
+                            f'<div class="menu-card-meta">{item_category} &nbsp; • &nbsp; {item_code}</div>'
+                            f'<div class="menu-card-price">{format_rupees(item_price)}</div>',
+                            unsafe_allow_html=True
+                        )
+                        qty = st.number_input(
+                            "Quantity", min_value=1, max_value=10, value=1, step=1,
+                            key=f"qty_{item_code}"
+                        )
+                        if st.button(
+                            "＋ Add to Cart",
+                            key=f"add_{item_code}",
+                            use_container_width=True,
+                        ):
+                            cart = dict(st.session_state.get("menu_cart", {}))
+                            clean_code = str(item_code).strip().upper()
+                            selected_qty = int(st.session_state.get(f"qty_{item_code}", qty) or 1)
+                            if not clean_code:
+                                st.error("This menu item has no item code, so it cannot be added.")
+                            else:
+                                cart[clean_code] = int(cart.get(clean_code, 0)) + selected_qty
+                                st.session_state.menu_cart = cart
+                                st.session_state.cart_chat_active = False
+                                st.session_state.last_added_item = clean_code
+                                st.success(f"Added {item_name} × {selected_qty} to cart.")
+                                st.rerun()
+                        if st.session_state.get("last_added_item") == str(item_code).strip().upper():
+                            st.caption("✓ Added to your cart")
         else:
             st.info("No menu items matched your search.")
 
@@ -511,31 +530,76 @@ with main_col:
         st.divider()
         st.markdown(
             '<div class="panel-title">Staff Order Desk</div>'
-            '<div class="panel-sub">Select an order to update its status.</div>',
+            '<div class="panel-sub">Authorized staff only. Customer tracking remains available above.</div>',
             unsafe_allow_html=True
         )
 
-        with open(BASE_DIR / "orders.csv", encoding="utf-8-sig", newline="") as f:
-            orders = list(csv.DictReader(f))
+        # Expire idle staff sessions after 30 minutes.
+        if st.session_state.get("staff_authenticated", False):
+            last_activity = st.session_state.get("staff_authenticated_at", 0)
+            if time.time() - last_activity > 1800:
+                st.session_state.staff_authenticated = False
+                st.session_state.pop("staff_authenticated_at", None)
+                st.warning("Staff session expired. Please log in again.")
+            else:
+                st.session_state.staff_authenticated_at = time.time()
 
-        order_ids = [
-            row["order_id"].strip()
-            for row in reversed(orders)
-            if row.get("order_id", "").strip()
-        ]
-
-        if not order_ids:
-            st.info("No saved orders yet.")
+        if not st.session_state.get("staff_authenticated", False):
+            with st.form("staff_login_form", clear_on_submit=True):
+                login_password = st.text_input(
+                    "Staff password", type="password",
+                    help="This password is configured privately on the server."
+                )
+                login_submitted = st.form_submit_button("Staff Login")
+            if login_submitted:
+                try:
+                    verify_staff_password(login_password)
+                    st.session_state.staff_authenticated = True
+                    st.session_state.staff_authenticated_at = time.time()
+                    st.success("Staff access verified.")
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
         else:
-            staff_id = st.selectbox("Select Order", order_ids, key="staff_order_id")
-            new_status = st.selectbox("New order status", ORDER_STATUSES, key="staff_new_status")
+            logout_col, info_col = st.columns([1, 3])
+            with logout_col:
+                if st.button("Staff Logout", key="staff_logout_btn"):
+                    st.session_state.staff_authenticated = False
+                    st.session_state.pop("staff_authenticated_at", None)
+                    st.rerun()
+            with info_col:
+                st.caption("Staff session active. Each status change requires password confirmation.")
 
-            if st.button("Save Status Update", key="save_status_btn"):
-                if set_order_status(staff_id, new_status):
-                    st.success(f"{staff_id} updated to: {new_status}")
-                else:
-                    st.error("Order ID not found.")
-        st.warning("Demo staff panel has no login protection. Do not publish it as a public production website.")
+            if ORDERS_FILE.exists():
+                with ORDERS_FILE.open("r", encoding="utf-8-sig", newline="") as f:
+                    orders = list(csv.DictReader(f))
+            else:
+                orders = []
+
+            order_ids = [
+                (row.get("order_id") or "").strip()
+                for row in reversed(orders)
+                if (row.get("order_id") or "").strip()
+            ]
+
+            if not order_ids:
+                st.info("No saved orders yet.")
+            else:
+                with st.form("staff_update_order_form", clear_on_submit=True):
+                    staff_id = st.selectbox("Select Order", order_ids, key="staff_order_id")
+                    new_status = st.selectbox("New order status", ORDER_STATUSES, key="staff_new_status")
+                    action_password = st.text_input(
+                        "Confirm staff password to save",
+                        type="password",
+                        help="Required for every order-status change."
+                    )
+                    save_status = st.form_submit_button("Save Status Update")
+                if save_status:
+                    try:
+                        result = update_order_status(staff_id, new_status, action_password)
+                        st.success(f'{result["order_id"]} updated to: {result["status"]}')
+                    except ValueError as exc:
+                        st.error(str(exc))
 
     elif active_page == "COMPLAINTS":
         st.markdown('<div class="panel-title">Customer Support & Complaints</div><div class="panel-sub">We are here to help resolve your concern.</div>', unsafe_allow_html=True)
@@ -554,7 +618,7 @@ with chat_col:
     <div class="panel">
       <div style="display:flex;align-items:center;gap:10px;">
         <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#f4d27a,#a56b18);display:grid;place-items:center;color:#201506;font-size:22px;">♨</div>
-        <div><div class="panel-title" style="margin:0">Kolachi Assistant</div><div class="panel-sub" style="margin:0">● Online • Ready to help</div></div>
+        <div><div class="panel-title" style="margin:0">Kolachi Assistant</div><div class="panel-sub" style="margin:0">● Online • Your dining concierge</div></div>
       </div>
     </div>
     """, unsafe_allow_html=True)
@@ -566,11 +630,14 @@ with chat_col:
             {"role":"assistant","content":"Welcome to Kolachi! 🍽️ How may I help you today? I can help with the menu, orders, reservations and complaints."}
         ]
 
-    chat_box = st.container(height=430, border=True)
+    chat_box = st.container(height=470, border=True)
     with chat_box:
         for msg in st.session_state.chat_messages:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
+
+    if st.session_state.get("last_response_seconds") is not None:
+        st.caption(f"Last AI response: {st.session_state.last_response_seconds:.1f} seconds")
 
     with st.form("kolachi_chat_form", clear_on_submit=True):
         prompt = st.text_input("Message", placeholder="Ask about menu, place an order...", label_visibility="collapsed")
@@ -592,11 +659,26 @@ with chat_col:
                         "unless the customer explicitly confirms the final order. If the customer "
                         "requests changes, clarify the revised items before saving."
                     )
-                result = agent.run_sync(agent_prompt, message_history=st.session_state.chat_history)
+                # Keep only recent model messages to prevent the prompt growing
+                # indefinitely and slowing down every later request.
+                MAX_HISTORY_MESSAGES = 12
+                recent_history = st.session_state.chat_history[-MAX_HISTORY_MESSAGES:]
+
+                request_started = time.perf_counter()
+                result = agent.run_sync(
+                    agent_prompt,
+                    message_history=recent_history,
+                )
+                response_seconds = time.perf_counter() - request_started
                 answer = str(result.output)
-                st.session_state.chat_history = result.all_messages()
+
+                # Store a bounded history (including tool interactions).
+                st.session_state.chat_history = result.all_messages()[-MAX_HISTORY_MESSAGES:]
+                st.session_state.last_response_seconds = response_seconds
             except Exception as exc:
-                answer = f"Order error: {exc}"
+                if "request_started" in locals():
+                    st.session_state.last_response_seconds = time.perf_counter() - request_started
+                answer = f"Sorry, something went wrong. Please try again. (Details: {type(exc).__name__})"
                 import traceback
                 traceback.print_exception(exc)
                 # Keep technical details in the terminal rather than exposing secrets to customers.

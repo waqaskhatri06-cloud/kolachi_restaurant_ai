@@ -1,9 +1,25 @@
 import csv
 import json
+import os
+import hmac
 from datetime import datetime
 from uuid import uuid4
 
 from knowledge_base import BASE_DIR, load_menu, load_policies
+
+
+def verify_staff_password(password: str) -> bool:
+    """Verify staff credentials against a server-side environment secret."""
+    expected = os.environ.get("KOLACHI_STAFF_PASSWORD")
+    if not expected:
+        raise ValueError(
+            "Staff access is not configured. Set KOLACHI_STAFF_PASSWORD "
+            "in the server environment or private .env file."
+        )
+    if not isinstance(password, str) or not hmac.compare_digest(password, expected):
+        raise ValueError("Incorrect staff password.")
+    return True
+
 
 
 def calculate_order(items: dict[str, int], area: str):
@@ -14,8 +30,21 @@ def calculate_order(items: dict[str, int], area: str):
         for name, fee in policies["delivery_areas"].items()
     }
 
-    area = area.strip().lower()
-    area = next((name for name in fees if name in area), "dha")
+    if not isinstance(area, str) or not area.strip():
+        raise ValueError("Please provide a valid delivery area.")
+
+    def normalize_area(value):
+        return "".join(char for char in value.lower() if char.isalnum())
+
+    requested_area = normalize_area(area)
+    matched_area = next(
+        (name for name in fees if normalize_area(name) in requested_area),
+        None
+    )
+    if matched_area is None:
+        raise ValueError("Delivery is not available in this area. Please select a listed delivery area.")
+
+    area = matched_area
     fee = fees[area]
     if not items:
         raise ValueError("Please select at least one item.")
@@ -62,8 +91,12 @@ def save_order(name, mobile, email, address, items, area, confirmed=False):
     if confirmed is not True:
         raise ValueError("Customer confirmation required.")
 
-    if not all(value.strip() for value in (name, mobile, email, address)):
+    if not all(isinstance(value, str) and value.strip()
+               for value in (name, mobile, email, address)):
         raise ValueError("Name, mobile, email and address are required.")
+
+    if len(name.strip()) > 100 or len(email.strip()) > 254 or len(address.strip()) > 500:
+        raise ValueError("Name, email or address is longer than the allowed limit.")
 
     import re
 
@@ -76,6 +109,8 @@ def save_order(name, mobile, email, address, items, area, confirmed=False):
 
     if not re.fullmatch(r"03\d{9}", mobile):
         raise ValueError("Please enter a valid Pakistani mobile number.")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email.strip()):
+        raise ValueError("Please enter a valid email address.")
 
     result = calculate_order(items, area)
     order_id = "ORD-" + uuid4().hex[:10].upper()
@@ -117,23 +152,8 @@ def save_order(name, mobile, email, address, items, area, confirmed=False):
 
     return order_id
 
-    with path.open("r", encoding="utf-8-sig", newline="") as file:
-        columns = csv.DictReader(file).fieldnames
 
-    if not columns or not {"order_id", "items", "total"}.issubset(columns):
-        raise ValueError("orders.csv headers do not match.")
-
-    with path.open("a", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(
-            file,
-            fieldnames=columns,
-            extrasaction="ignore"
-        )
-        writer.writerow({col: row.get(col, "") for col in columns})
-
-    return order_id
-
-from datetime import date, datetime, time, timedelta
+from datetime import date, time, timedelta
 
 
 def save_reservation(name, email, booking_date, start_time,
@@ -141,12 +161,23 @@ def save_reservation(name, email, booking_date, start_time,
     if confirmed is not True:
         raise ValueError("Customer confirmation required.")
 
-    if not name.strip() or not email.strip():
+    if not isinstance(name, str) or not name.strip() or not isinstance(email, str) or not email.strip():
         raise ValueError("Name and email are required.")
+    if len(name.strip()) > 100 or len(email.strip()) > 254:
+        raise ValueError("Name or email is longer than the allowed limit.")
 
     policy = load_policies()["reservation"]
-    day = date.fromisoformat(booking_date)
-    start = datetime.combine(day, time.fromisoformat(start_time))
+
+    # Enforce the party limit in the backend, regardless of prompt instructions.
+    max_party = int(policy.get("max_party", 10))
+    if type(party_size) is not int or not 1 <= party_size <= max_party:
+        raise ValueError(f"Party size must be between 1 and {max_party}.")
+
+    try:
+        day = date.fromisoformat(booking_date)
+        start = datetime.combine(day, time.fromisoformat(start_time))
+    except (TypeError, ValueError):
+        raise ValueError("Please provide a valid booking date (YYYY-MM-DD) and time (HH:MM).")
 
     today = date.today()
     if not today <= day <= today + timedelta(days=policy["advance_days"]):
@@ -160,23 +191,32 @@ def save_reservation(name, email, booking_date, start_time,
     if not opening <= start.time() <= latest:
         raise ValueError("Booking time must be 17:00 to 22:30.")
 
-    if type(party_size) is not int or not 1 <= party_size <= policy["max_party"]:
-        raise ValueError("Party size must be between 1 and 10.")
-
     duration = timedelta(minutes=policy["duration_minutes"])
     end = start + duration
     path = BASE_DIR / "reservations.csv"
-    occupied = set()
+    reservation_columns = [
+        "reservation_id", "name", "email", "date",
+        "start_time", "party_size", "table_no", "status"
+    ]
+    if not path.exists() or path.stat().st_size == 0:
+        with path.open("w", encoding="utf-8", newline="") as file:
+            csv.writer(file).writerow(reservation_columns)
 
+    occupied = set()
     with path.open("r", encoding="utf-8-sig", newline="") as file:
         for row in csv.DictReader(file):
-            if row["status"].strip().lower() != "confirmed":
+            if (row.get("status") or "").strip().lower() != "confirmed":
                 continue
-            old_start = datetime.fromisoformat(
-                f'{row["date"]}T{row["start_time"]}'
-            )
+            try:
+                old_start = datetime.fromisoformat(
+                    f'{row["date"]}T{row["start_time"]}'
+                )
+                old_table = int(row["table_no"])
+            except (KeyError, TypeError, ValueError):
+                # Ignore malformed historical rows rather than crashing a new booking.
+                continue
             if start < old_start + duration and old_start < end:
-                occupied.add(int(row["table_no"]))
+                occupied.add(old_table)
 
     tables = sorted(
         policy["tables"],
@@ -205,11 +245,15 @@ def save_reservation(name, email, booking_date, start_time,
         "party_size": party_size
     }
 def save_complaint(order_id: str, description: str):
+    if not isinstance(order_id, str) or not isinstance(description, str):
+        raise ValueError("Order ID and complaint description must be text.")
     order_id = order_id.strip().upper()
     description = description.strip()
 
     if not order_id or not description:
         raise ValueError("Order ID and description are required.")
+    if len(description) > 2000:
+        raise ValueError("Complaint description must be 2000 characters or fewer.")
 
     with (BASE_DIR / "orders.csv").open(
         "r", encoding="utf-8-sig", newline=""
@@ -284,10 +328,15 @@ def get_order_tracking(order_id: str):
     raise ValueError("Order ID not found. Please check your Order ID.")
 
 
-def update_order_status(order_id: str, new_status: str):
-    """Update an existing order's delivery status in orders.csv."""
+def update_order_status(order_id: str, new_status: str, staff_password: str):
+    """Update an order only after server-side staff password verification."""
+    verify_staff_password(staff_password)
+
+    if not isinstance(order_id, str) or not order_id.strip():
+        raise ValueError("Please provide a valid Order ID.")
     order_id = order_id.strip().upper()
-    if new_status not in ORDER_STATUSES:
+
+    if not isinstance(new_status, str) or new_status not in ORDER_STATUSES:
         raise ValueError("Invalid order status.")
 
     path = BASE_DIR / "orders.csv"
@@ -304,7 +353,7 @@ def update_order_status(order_id: str, new_status: str):
 
     found = False
     for row in rows:
-        if row.get("order_id", "").strip().upper() == order_id:
+        if (row.get("order_id") or "").strip().upper() == order_id:
             row["status"] = new_status
             found = True
             break
